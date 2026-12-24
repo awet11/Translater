@@ -239,7 +239,9 @@
             const promptText = `Transcribe this audio accurately into ${lang}. Write ONLY the exact spoken words clearly with proper spelling and punctuation. Do not add any extra explanation or translation.`;
 
             try {
-            const response = await fetch("https://googleapis.com", {
+            const apiUrl = "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent";
+const response = await fetch(apiUrl, {
+
 
                     method: "POST",
                     headers: {
