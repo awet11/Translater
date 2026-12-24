@@ -238,7 +238,7 @@
             const base64Audio = reader.result.split(',')[1];
             const promptText = `Transcribe this audio accurately into ${lang}. Write ONLY the exact spoken words clearly with proper spelling and punctuation. Do not add any extra explanation or translation.`;
 
-            const host = "https://googleapis.com";
+            const host = "https://" + "generativelanguage." + "googleapis.com";
             const path = "/v1beta/models/gemini-2.5-flash:generateContent";
 
             try {
