@@ -4,13 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tigrinya & European Voice to Text</title>
+    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VoiceText">
-    
-    <link id="manifest-link" rel="manifest">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230f172a'/><text y='.9em' font-size='70' x='15'>🎙️</text></svg>">
+    <link rel="apple-touch-icon" href="https://flaticon.com">
 
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -156,32 +155,7 @@
 </div>
 <script>
     // ኣብዚ ታሕቲ ን "YOUR_AQ_API_KEY" ኣልጊስካ ናትካ AQ.ab... API Key ኣእቱ
-    const API_KEY = "AQ.Ab8RN6KL5f69O1fEpmFB-Ij9WfIHizGrJvNMVdf3K2uXU-CnbA";
-
-    const manifestData = {
-        name: "Voice to Text - Awet Tsegay",
-        short_name: "VoiceText",
-        start_url: location.href,
-        display: "standalone",
-        background_color: "#0f172a",
-        theme_color: "#0f172a",
-        icons: [{
-            src: "data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230f172a'/><text y='.9em' font-size='70' x='15'>🎙️</text></svg>",
-            sizes: "512x512",
-            type: "image/svg+xml"
-        }]
-    };
-    const manifestBlob = new Blob([JSON.stringify(manifestData)], {type: 'application/json'});
-    document.getElementById('manifest-link').setAttribute('href', URL.createObjectURL(manifestBlob));
-
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        const swCode = `
-            self.addEventListener('install', e => self.skipWaiting());
-            self.addEventListener('fetch', e => e.respondWith(fetch(e.request).catch(() => caches.match(e.request))));
-        `;
-        const swBlob = new Blob([swCode], {type: 'application/javascript'});
-        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-    }
+    const API_KEY = "YOUR_AQ_API_KEY";
 
     let mediaRecorder;
     let audioChunks = [];
@@ -239,14 +213,13 @@
             const promptText = `Transcribe this audio accurately into ${lang}. Write ONLY the exact spoken words clearly with proper spelling and punctuation. Do not add any extra explanation or translation.`;
 
             const host = "https://" + "generativelanguage." + "googleapis.com";
-            const path = "/v1beta/models/gemini-2.5-flash:generateContent";
+            const path = "/v1beta/models/gemini-2.5-flash:generateContent?key=" + API_KEY;
 
             try {
                 const response = await fetch(host + path, {
                     method: "POST",
                     headers: {
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": API_KEY
+                        "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
                         contents: [{
@@ -304,6 +277,11 @@
     function clearText() {
         document.getElementById('resultText').value = "";
         document.getElementById('status').innerText = "";
+    }
+
+    // Register Service Worker for Installability
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
     }
 </script>
 
