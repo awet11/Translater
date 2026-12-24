@@ -156,7 +156,7 @@
 </div>
 <script>
     // ኣብዚ ታሕቲ ን "YOUR_AQ_API_KEY" ኣልጊስካ ናትካ AQ.ab... API Key ኣእቱ
-    const API_KEY = "AQ.Ab8RN6I8-awdlNMV7gt3b5t4CAm6TDp11cS7h23tjAUs14M9tw";
+    const API_KEY = "AQ.Ab8RN6KL5f69O1fEpmFB-Ij9WfIHizGrJvNMVdf3K2uXU-CnbA";
 
     const manifestData = {
         name: "Voice to Text - Awet Tsegay",
@@ -238,12 +238,11 @@
             const base64Audio = reader.result.split(',')[1];
             const promptText = `Transcribe this audio accurately into ${lang}. Write ONLY the exact spoken words clearly with proper spelling and punctuation. Do not add any extra explanation or translation.`;
 
+            const host = "https://googleapis.com";
+            const path = "/v1beta/models/gemini-2.5-flash:generateContent";
+
             try {
-            const apiUrl = "https://generativelanguage." + "https://googleapis.com";
-
-const response = await fetch(apiUrl, {
-
-
+                const response = await fetch(host + path, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
