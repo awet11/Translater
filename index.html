@@ -30,7 +30,17 @@
             border-radius: 16px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.4);
         }
-        h2 { text-align: center; margin-top: 0; color: #38bdf8; font-size: 1.4rem; }
+        h2 { text-align: center; margin-top: 0; margin-bottom: 8px; color: #38bdf8; font-size: 1.4rem; }
+        .guide {
+            background: rgba(56, 189, 248, 0.12);
+            border-left: 3px solid #38bdf8;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: #e2e8f0;
+            margin-bottom: 15px;
+            line-height: 1.4;
+        }
         label { display: block; margin-bottom: 5px; font-size: 0.9rem; color: #cbd5e1; }
         select {
             width: 100%;
@@ -66,7 +76,7 @@
         }
         textarea {
             width: 100%;
-            height: 200px;
+            height: 190px;
             padding: 12px;
             border-radius: 10px;
             border: 1px solid #334155;
@@ -95,9 +105,9 @@
         .btn-copy { background: #3b82f6; }
         .btn-share { background: #8b5cf6; }
         .btn-clear { background: #64748b; grid-column: span 2; }
-        .status { text-align: center; font-size: 0.9rem; color: #fbbf24; margin-bottom: 10px; min-height: 20px; }
+        .status { text-align: center; font-size: 0.95rem; font-weight: bold; color: #fbbf24; margin-bottom: 10px; min-height: 22px; }
         .footer {
-            margin-top: 25px;
+            margin-top: 20px;
             text-align: center;
             padding-top: 15px;
             border-top: 1px solid #334155;
@@ -120,6 +130,9 @@
 
 <div class="container">
     <h2>🎙️ ድምጺ ናብ ጽሑፍ (Voice to Text)</h2>
+    <div class="guide">
+        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
+    </div>
 
     <label for="language">ቋንቋ ምረጽ (Select Language):</label>
     <select id="language">
@@ -157,6 +170,7 @@ const K = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("")
 let mediaRecorder;
 let audioChunks = [];
 let isRecording = false;
+let activeStream = null;
 
 async function toggleRecording() {
     const btn = document.getElementById('recordBtn');
@@ -164,33 +178,46 @@ async function toggleRecording() {
 
     if (!isRecording) {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
+            activeStream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            });
+            
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType });
             audioChunks = [];
 
             mediaRecorder.ondataavailable = event => {
-                audioChunks.push(event.data);
+                if (event.data && event.data.size > 0) {
+                    audioChunks.push(event.data);
+                }
             };
 
             mediaRecorder.onstop = async () => {
+                if (activeStream) {
+                    activeStream.getTracks().forEach(track => track.stop());
+                }
                 status.innerText = "⏳ ድምጺ ናብ ንጹር ጽሑፍ ይቕየር ኣሎ...";
-                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                await transcribeWithGemini(audioBlob);
+                const audioBlob = new Blob(audioChunks, { type: mimeType });
+                await transcribeWithGemini(audioBlob, mimeType);
             };
 
-            mediaRecorder.start();
+            mediaRecorder.start(250);
             isRecording = true;
             btn.innerText = "⏹️ ደው ኣብል (Stop & Transcribe)";
             btn.classList.add("recording");
-            status.innerText = "🔴 ይቕረጽ ኣሎ... ብንጹር ተዛረብ";
+            status.innerText = "🟢 ሕጂ ተዛረብ... ይቕረጽ ኣሎ";
         } catch (err) {
             alert("ናይ ማይክሮፎን ፍቓድ ኣይተዋህበን: " + err.message);
         }
     } else {
-        mediaRecorder.stop();
-        isRecording = false;
-        btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
-        btn.classList.remove("recording");
+        setTimeout(() => {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+            }
+            isRecording = false;
+            btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
+            btn.classList.remove("recording");
+        }, 400);
     }
 }
 
@@ -207,7 +234,7 @@ async function ask(m, p) {
     return await r.json();
 }
 
-async function transcribeWithGemini(audioBlob) {
+async function transcribeWithGemini(audioBlob, mimeType) {
     const status = document.getElementById('status');
     const lang = document.getElementById('language').value;
 
@@ -215,23 +242,23 @@ async function transcribeWithGemini(audioBlob) {
     reader.readAsDataURL(audioBlob);
     reader.onloadend = async () => {
         const base64Audio = reader.result.split(',')[1];
+        const cleanMime = mimeType.split(';')[0];
         const promptText = `Listen carefully to the audio and transcribe the exact spoken words in ${lang} (Ge'ez script for Tigrinya).
 STRICT RULES:
 1. Write ONLY what the speaker actually said word-for-word.
 2. NEVER invent, guess, or add unrelated sentences.
 3. If the audio is unclear or silent, output nothing.
-4. Use clean, accurate native ${lang} spelling (e.g., ስራሕ ከመይ ኣሎ ህይወት).`;
+4. Use clean, accurate native ${lang} spelling and punctuation.`;
 
-        
         const parts = [
             { text: promptText },
-            { inline_data: { mime_type: "audio/webm", data: base64Audio } }
+            { inline_data: { mime_type: cleanMime, data: base64Audio } }
         ];
 
         try {
-            let data = await ask('gemini-3.5-flash', parts);
+            let data = await ask('gemini-3.5-pro', parts);
             if (!data.candidates || !data.candidates[0]?.content) {
-                data = await ask('gemini-3.5-flash-lite', parts);
+                data = await ask('gemini-3.5-flash', parts);
             }
             const transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
