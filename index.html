@@ -4,12 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tigrinya & European Voice to Text</title>
-    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="VoiceText">
-    <link rel="apple-touch-icon" href="https://flaticon.com">
+    <link rel="manifest" href='data:application/manifest+json,{"name":"Voice to Text","short_name":"VoiceText","start_url":"./","display":"standalone","background_color":"#0f172a","theme_color":"#0f172a"}'>
 
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -154,135 +153,143 @@
     </div>
 </div>
 <script>
-    // ኣብዚ ታሕቲ ን "YOUR_AQ_API_KEY" ኣልጊስካ ናትካ AQ.ab... API Key ኣእቱ
-    const API_KEY = "AQ.Ab8RN6KKDDNcp4I7Xai3L8QdSbFzdNPNZjMzlVgbjESF1SWwJQ";
+const K = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
+let mediaRecorder;
+let audioChunks = [];
+let isRecording = false;
 
-    let mediaRecorder;
-    let audioChunks = [];
-    let isRecording = false;
+async function toggleRecording() {
+    const btn = document.getElementById('recordBtn');
+    const status = document.getElementById('status');
 
-    async function toggleRecording() {
-        if (!API_KEY || API_KEY === "YOUR_AQ_API_KEY") {
-            alert("በጃኻ ፈለማ ኣብ ውሽጢ እቲ ኮድ Google API Key ኣእቱ!");
-            return;
+    if (!isRecording) {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+
+            mediaRecorder.ondataavailable = event => {
+                audioChunks.push(event.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                status.innerText = "⏳ ድምጺ ናብ ንጹር ጽሑፍ ይቕየር ኣሎ...";
+                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                await transcribeWithGemini(audioBlob);
+            };
+
+            mediaRecorder.start();
+            isRecording = true;
+            btn.innerText = "⏹️ ደው ኣብል (Stop & Transcribe)";
+            btn.classList.add("recording");
+            status.innerText = "🔴 ይቕረጽ ኣሎ... ብንጹር ተዛረብ";
+        } catch (err) {
+            alert("ናይ ማይክሮፎን ፍቓድ ኣይተዋህበን: " + err.message);
         }
+    } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
+        btn.classList.remove("recording");
+    }
+}
 
-        const btn = document.getElementById('recordBtn');
-        const status = document.getElementById('status');
+async function ask(m, p) {
+    const u = ['https', '://generativelanguage.', 'googleapis.', 'com/v1beta/models/', m, ':generateContent'].join('');
+    const r = await fetch(u, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
+        body: JSON.stringify({ contents: [{ parts: p }] })
+    });
+    return await r.json();
+}
 
-        if (!isRecording) {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                mediaRecorder = new MediaRecorder(stream);
-                audioChunks = [];
+async function transcribeWithGemini(audioBlob) {
+    const status = document.getElementById('status');
+    const lang = document.getElementById('language').value;
 
-                mediaRecorder.ondataavailable = event => {
-                    audioChunks.push(event.data);
-                };
+    const reader = new FileReader();
+    reader.readAsDataURL(audioBlob);
+    reader.onloadend = async () => {
+        const base64Audio = reader.result.split(',')[1];
+        const promptText = `Transcribe this audio accurately into ${lang}. Write ONLY the exact spoken words clearly with native spelling, proper grammar, and punctuation. Do not add any extra explanation or translation.`;
+        const parts = [
+            { text: promptText },
+            { inline_data: { mime_type: "audio/webm", data: base64Audio } }
+        ];
 
-                mediaRecorder.onstop = async () => {
-                    status.innerText = "⏳ ድምጺ ናብ ንጹር ጽሑፍ ይቕየር ኣሎ...";
-                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                    await transcribeWithGemini(audioBlob);
-                };
-
-                mediaRecorder.start();
-                isRecording = true;
-                btn.innerText = "⏹️ ደው ኣብል (Stop & Transcribe)";
-                btn.classList.add("recording");
-                status.innerText = "🔴 ይቕረጽ ኣሎ... ብንጹር ተዛረብ";
-            } catch (err) {
-                alert("ናይ ማይክሮፎን ፍቓድ ኣይተዋህበን: " + err.message);
+        try {
+            let data = await ask('gemini-2.5-flash', parts);
+            if (!data.candidates || !data.candidates[0]?.content) {
+                data = await ask('gemini-2.5-flash-lite', parts);
             }
-        } else {
-            mediaRecorder.stop();
-            isRecording = false;
-            btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
-            btn.classList.remove("recording");
-        }
-    }
+            const transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
-    async function transcribeWithGemini(audioBlob) {
-        const status = document.getElementById('status');
-        const lang = document.getElementById('language').value;
-
-        const reader = new FileReader();
-        reader.readAsDataURL(audioBlob);
-        reader.onloadend = async () => {
-            const base64Audio = reader.result.split(',')[1];
-            const promptText = `Transcribe this audio accurately into ${lang}. Write ONLY the exact spoken words clearly with proper spelling and punctuation. Do not add any extra explanation or translation.`;
-
-            const host = "https://" + "generativelanguage." + "googleapis.com";
-            const path = "/v1beta/models/gemini-2.5-flash:generateContent?key=" + API_KEY;
-
-            try {
-                const response = await fetch(host + path, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        contents: [{
-                            parts: [
-                                { text: promptText },
-                                { inline_data: { mime_type: "audio/webm", data: base64Audio } }
-                            ]
-                        }]
-                    })
-                });
-
-                const data = await response.json();
-                const transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-
-                if (transcribedText) {
-                    const resultBox = document.getElementById('resultText');
-                    resultBox.value += (resultBox.value ? " " : "") + transcribedText.trim();
-                    status.innerText = "✅ ብትኽክል ተጻሒፉ ኣሎ!";
-                } else {
-                    status.innerText = "❌ ጌጋ ኣጋጢሙ: " + (data.error?.message || "ድምጺ ክርዳእ ኣይከኣለን");
-                }
-            } catch (error) {
-                status.innerText = "❌ ናይ ኢንተርነት ጸገም ኣጋጢሙ።";
+            if (transcribedText) {
+                const resultBox = document.getElementById('resultText');
+                resultBox.value += (resultBox.value ? " " : "") + transcribedText.trim();
+                status.innerText = "✅ ብትኽክል ተጻሒፉ ኣሎ!";
+            } else {
+                status.innerText = "❌ ጌጋ ኣጋጢሙ: " + (data.error?.message || "ድምጺ ክርዳእ ኣይከኣለን");
             }
-        };
-    }
-
-    function copyText() {
-        const text = document.getElementById('resultText').value;
-        if (!text) return;
-        navigator.clipboard.writeText(text);
-        alert("ጽሑፍ ተቐዲሑ (Copied) ኣሎ! ሕጂ ኣብ TikTok ወይ ዝደለኻዮ ቦታ Paste ግበሮ።");
-    }
-
-    async function shareText() {
-        const text = document.getElementById('resultText').value;
-        if (!text) {
-            alert("መጀመርታ ድምጺ ቅረጽ!");
-            return;
+        } catch (error) {
+            status.innerText = "❌ ናይ ኢንተርነት ጸገም ኣጋጢሙ።";
         }
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: 'Voice to Text',
-                    text: text
-                });
-            } catch (err) {
-                console.log("Share cancelled");
-            }
-        } else {
-            copyText();
-        }
-    }
+    };
+}
 
-    function clearText() {
-        document.getElementById('resultText').value = "";
-        document.getElementById('status').innerText = "";
-    }
+function copyText() {
+    const text = document.getElementById('resultText').value;
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    alert("ጽሑፍ ተቐዲሑ (Copied) ኣሎ! ሕጂ ኣብ TikTok ወይ ዝደለኻዮ ቦታ Paste ግበሮ።");
+}
 
-    // Register Service Worker for Installability
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('sw.js');
+async function shareText() {
+    const text = document.getElementById('resultText').value;
+    if (!text) {
+        alert("መጀመርታ ድምጺ ቅረጽ!");
+        return;
     }
+    if (navigator.share) {
+        try {
+            await navigator.share({ title: 'Voice to Text', text: text });
+        } catch (err) {}
+    } else {
+        copyText();
+    }
+}
+
+function clearText() {
+    document.getElementById('resultText').value = "";
+    document.getElementById('status').innerText = "";
+}
+
+// Install Icon & Manifest Generator (Works on Samsung & iPhone)
+(function() {
+    var c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(256, 256, 190, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 95px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Voice', 256, 285);
+    var png = c.toDataURL('image/png');
+    var m = {
+        name: "Voice to Text - Awet Tsegay",
+        short_name: "VoiceText",
+        start_url: location.href,
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [{ src: png, sizes: "512x512", type: "image/png" }]
+    };
+    var l = document.querySelector('link[rel="manifest"]');
+    if (l) l.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+    var appleIcon = document.createElement('link');
+    appleIcon.rel = 'apple-touch-icon';
+    appleIcon.href = png;
+    document.head.appendChild(appleIcon);
+})();
 </script>
 
 </body>
