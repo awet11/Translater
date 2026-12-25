@@ -243,11 +243,11 @@ async function transcribeWithGemini(audioBlob, mimeType) {
     reader.onloadend = async () => {
         const base64Audio = reader.result.split(',')[1];
         const cleanMime = mimeType.split(';')[0];
-        const promptText = `You are a master native ${lang} linguist and professional court transcriber.
+        const promptText = `You are a master native ${lang} linguist and professional transcriber.
 Listen carefully to the audio and transcribe the exact spoken words into 100% accurate, natural, native ${lang} (using clean Ge'ez script for Tigrinya).
 
 STRICT RULES:
-1. Transcribe word-for-word what the speaker actually said. Never invent, guess, or add unrelated words.
+1. Transcribe word-for-word what the speaker actually said. Never invent, guess, or add unrelated sentences.
 2. Convert any phonetic mishearings into real, meaningful, grammatically correct ${lang} words that fit the speaker's exact meaning.
 3. For Tigrinya: Double-check every Ge'ez character order (ግዕዝ፣ ካዕብ፣ ሣልስ፣ ራብዕ፣ ኃምስ፣ ሳድስ፣ ሳብዕ) so every single letter is spelled accurately as a native Eritrean or Tigrayan writes it.
 4. Add clean punctuation (። ፣ ? !) naturally.
@@ -259,27 +259,18 @@ STRICT RULES:
         ];
 
         try {
-            let data = await ask('gemini-3.5-pro', parts);
+            let data = await ask('gemini-3.5-flash', parts);
             if (!data.candidates || !data.candidates[0]?.content) {
-                data = await ask('gemini-3.5-flash', parts);
+                data = await ask('gemini-3.5-flash-lite', parts);
             }
-            let transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            const transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
             if (transcribedText) {
-                // Step 2: Second-Pass Proofreader for Tigrinya accuracy
-                if (lang === "Tigrinya") {
-                    status.innerText = "✨ ፊደላት ትግርኛ ይጸሪ ኣሎ...";
-                    const proofPrompt = `Proofread this Tigrinya speech-to-text output. Fix any misspelled Ge'ez characters or broken words so it reads like 100% pure, natural native Tigrinya, WITHOUT changing the speaker's original words or meaning. Output ONLY the corrected Tigrinya text:\n\n${transcribedText}`;
-                    let proofData = await ask('gemini-3.5-flash', [{ text: proofPrompt }]);
-                    const refined = proofData.candidates?.[0]?.content?.parts?.[0]?.text;
-                    if (refined) transcribedText = refined;
-                }
-
                 const resultBox = document.getElementById('resultText');
                 resultBox.value += (resultBox.value ? " " : "") + transcribedText.trim();
                 status.innerText = "✅ ብትኽክል ተጻሒፉ ኣሎ!";
             } else {
-                status.innerText = "❌ ጌጋ ኣጋጢሙ: " + (data.error?.message || "ድምጺ ክርዳእ ኣይከኣለን");
+                status.innerText = "⏳ መስመር ተጨናኒቑ ኣሎ፡ ደጊምካ ፈትን።";
             }
         } catch (error) {
             status.innerText = "❌ ናይ ኢንተርነት ጸገም ኣጋጢሙ።";
