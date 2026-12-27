@@ -62,7 +62,7 @@
             background: #ef4444;
             color: white;
             cursor: pointer;
-            transition: 0.3s;
+            transition: 0.2s;
             margin-bottom: 12px;
         }
         .record-btn.recording {
@@ -74,15 +74,9 @@
             70% { box-shadow: 0 0 0 15px rgba(34, 197, 94, 0); }
             100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
         }
-        audio {
-            width: 100%;
-            height: 36px;
-            margin-bottom: 12px;
-            display: none;
-        }
         textarea {
             width: 100%;
-            height: 190px;
+            height: 200px;
             padding: 12px;
             border-radius: 10px;
             border: 1px solid #334155;
@@ -154,7 +148,6 @@
 
     <button id="recordBtn" class="record-btn" onclick="toggleRecording()">🎤 ምቕራጽ ጀምር (Start Recording)</button>
     <div id="status" class="status"></div>
-    <audio id="audioPlayback" controls></audio>
 
     <textarea id="resultText" placeholder="ዝተዛረብካዮ ጽሑፍ ኣብዚ ብንጹር ክወጽእ እዩ..."></textarea>
 
@@ -174,11 +167,10 @@
 </div>
 <script>
 const K = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
+let mediaRecorder = null;
+let audioChunks = [];
 let isRecording = false;
-let audioCtx = null;
-let mediaStream = null;
-let processor = null;
-let audioData = [];
+let activeStream = null;
 
 async function toggleRecording() {
     const btn = document.getElementById('recordBtn');
@@ -186,22 +178,32 @@ async function toggleRecording() {
 
     if (!isRecording) {
         try {
-            mediaStream = await navigator.mediaDevices.getUserMedia({
+            activeStream = await navigator.mediaDevices.getUserMedia({
                 audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
             });
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const source = audioCtx.createMediaStreamSource(mediaStream);
-            processor = audioCtx.createScriptProcessor(4096, 1, 1);
-            audioData = [];
+            
+            let mimeType = 'audio/webm';
+            if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+                mimeType = 'audio/webm;codecs=opus';
+            } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                mimeType = 'audio/mp4';
+            }
 
-            processor.onaudioprocess = e => {
-                if (!isRecording) return;
-                audioData.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType, audioBitsPerSecond: 32000 });
+            audioChunks = [];
+
+            mediaRecorder.ondataavailable = e => {
+                if (e.data && e.data.size > 0) audioChunks.push(e.data);
             };
 
-            source.connect(processor);
-            processor.connect(audioCtx.destination);
+            mediaRecorder.onstop = async () => {
+                if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+                status.innerText = "⚡ ብቕልጡፍ ይትርጉም ኣሎ...";
+                const audioBlob = new Blob(audioChunks, { type: mimeType });
+                await transcribeFast(audioBlob, mimeType);
+            };
 
+            mediaRecorder.start();
             isRecording = true;
             btn.innerText = "⏹️ ደው ኣብል (Stop & Transcribe)";
             btn.classList.add("recording");
@@ -210,58 +212,13 @@ async function toggleRecording() {
             alert("ናይ ማይክሮፎን ፍቓድ ኣይተዋህበን: " + err.message);
         }
     } else {
-        setTimeout(async () => {
+        setTimeout(() => {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
             isRecording = false;
             btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
             btn.classList.remove("recording");
-            status.innerText = "⏳ ድምጺ ናብ ንጹር ጽሑፍ ይቕየር ኣሎ...";
-
-            const actualRate = audioCtx ? audioCtx.sampleRate : 44100;
-            if (processor) processor.disconnect();
-            if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
-
-            const wavBlob = encodeWAV(audioData, actualRate);
-            if (audioCtx) audioCtx.close();
-
-            const player = document.getElementById('audioPlayback');
-            player.src = URL.createObjectURL(wavBlob);
-            player.style.display = "block";
-
-            await transcribeWithGemini(wavBlob);
-        }, 400);
+        }, 250);
     }
-}
-
-function encodeWAV(buffers, sampleRate) {
-    let totalLen = buffers.reduce((acc, b) => acc + b.length, 0);
-    let samples = new Float32Array(totalLen);
-    let offset = 0;
-    for (let b of buffers) { samples.set(b, offset); offset += b.length; }
-
-    let buffer = new ArrayBuffer(44 + samples.length * 2);
-    let view = new DataView(buffer);
-    const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
-
-    writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + samples.length * 2, true);
-    writeStr(8, 'WAVE');
-    writeStr(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * 2, true);
-    view.setUint16(32, 2, true);
-    view.setUint16(34, 16, true);
-    writeStr(36, 'data');
-    view.setUint32(40, samples.length * 2, true);
-
-    let idx = 44;
-    for (let i = 0; i < samples.length; i++, idx += 2) {
-        let s = Math.max(-1, Math.min(1, samples[i]));
-        view.setInt16(idx, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-    }
-    return new Blob([view], { type: 'audio/wav' });
 }
 
 async function ask(m, p) {
@@ -271,42 +228,39 @@ async function ask(m, p) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
         body: JSON.stringify({
             contents: [{ parts: p }],
-            generationConfig: { temperature: 0.0 }
+            generationConfig: { temperature: 0.0, maxOutputTokens: 500 }
         })
     });
     return await r.json();
 }
 
-async function transcribeWithGemini(wavBlob) {
+async function transcribeFast(audioBlob, mimeType) {
     const status = document.getElementById('status');
     const lang = document.getElementById('language').value;
 
     const reader = new FileReader();
-    reader.readAsDataURL(wavBlob);
+    reader.readAsDataURL(audioBlob);
     reader.onloadend = async () => {
         const base64Audio = reader.result.split(',')[1];
-        const promptText = `You are a native ${lang} speech-to-text engine. Transcribe the exact spoken words in this audio recording into clean, accurate ${lang} (using Ge'ez script for Tigrinya).
-Rules:
-- Output ONLY the exact words spoken in the audio.
-- Do NOT translate, summarize, or invent words not present in the audio.
-- Fix minor phonetic slips into natural, grammatically correct ${lang} words.`;
+        const cleanMime = mimeType.split(';')[0];
+        const promptText = `Transcribe the exact spoken words in this audio into ${lang} (Ge'ez script for Tigrinya). Output ONLY what was spoken, with clean native spelling. Do not add extra words.`;
 
         const parts = [
             { text: promptText },
-            { inline_data: { mime_type: "audio/wav", data: base64Audio } }
+            { inline_data: { mime_type: cleanMime, data: base64Audio } }
         ];
 
         try {
-            let data = await ask('gemini-2.5-flash', parts);
+            let data = await ask('gemini-3.5-flash-lite', parts);
             if (!data.candidates || !data.candidates[0]?.content) {
-                data = await ask('gemini-3.5-flash', parts);
+                data = await ask('gemini-2.5-flash', parts);
             }
             const transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
             if (transcribedText) {
                 const resultBox = document.getElementById('resultText');
                 resultBox.value += (resultBox.value ? " " : "") + transcribedText.trim();
-                status.innerText = "✅ ብትኽክል ተጻሒፉ ኣሎ!";
+                status.innerText = "✅ ብቕልጡፍ ተጻሒፉ ኣሎ!";
             } else {
                 status.innerText = "❌ ጌጋ: " + (data.error?.message || "ደጊምካ ፈትን");
             }
@@ -320,7 +274,7 @@ function copyText() {
     const text = document.getElementById('resultText').value;
     if (!text) return;
     navigator.clipboard.writeText(text);
-    alert("ጽሑፍ ተቐዲሑ (Copied) ኣሎ! ሕጂ ኣብ TikTok ወይ ዝደለኻዮ ቦታ Paste ግበሮ።");
+    alert("ጽሑፍ ተቐዲሑ (Copied) ኣሎ!");
 }
 
 async function shareText() {
@@ -341,9 +295,6 @@ async function shareText() {
 function clearText() {
     document.getElementById('resultText').value = "";
     document.getElementById('status').innerText = "";
-    const player = document.getElementById('audioPlayback');
-    player.style.display = "none";
-    player.src = "";
 }
 
 (function() {
