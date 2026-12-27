@@ -136,7 +136,7 @@
 
     <label for="language">ቋንቋ ምረጽ (Select Language):</label>
     <select id="language">
-        <option value="ti-ER">ትግርኛ (Tigrinya)</option>
+        <option value="ti">ትግርኛ (Tigrinya)</option>
         <option value="en-US">English (እንግሊዝኛ)</option>
         <option value="de-DE">Deutsch (ጀርመንኛ)</option>
         <option value="fr-FR">Français (ፈረንሳይኛ)</option>
@@ -166,7 +166,9 @@
     </div>
 </div>
 <script>
-const K = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
+const GK = ["gsk_nfhw1eQCbxAbycyYutwdWG", "dyb3FY5ZaE5bvCaoJzgNCVMigUuus8"].join("");
+const GMK = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
+
 let isRecording = false;
 let recognition = null;
 let mediaRecorder = null;
@@ -181,7 +183,7 @@ async function toggleRecording() {
     const lang = document.getElementById('language').value;
 
     // ንቋንቋታት ኤውሮጳ ብቐጥታ ብነጻ ብዘይ ምጽባይ (Instant Live Speech)
-    if (lang !== "ti-ER" && SpeechRecognition) {
+    if (lang !== "ti" && SpeechRecognition) {
         if (!isRecording) {
             recognition = new SpeechRecognition();
             recognition.lang = lang;
@@ -222,15 +224,14 @@ async function toggleRecording() {
         return;
     }
 
-    // ንትግርኛ (Tigrinya) ቀልጣፋን ንጹርን
+    // ንትግርኛ (Tigrinya) ብ Groq Whisper Large V3
     if (!isRecording) {
         try {
             activeStream = await navigator.mediaDevices.getUserMedia({
                 audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
             });
-            const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
-                             (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
-            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType, audioBitsPerSecond: 24000 });
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType });
             audioChunks = [];
 
             mediaRecorder.ondataavailable = e => {
@@ -240,8 +241,9 @@ async function toggleRecording() {
             mediaRecorder.onstop = async () => {
                 if (activeStream) activeStream.getTracks().forEach(t => t.stop());
                 status.innerText = "⚡ ብቕልጡፍ ናብ ንጹር ትግርኛ ይቕየር ኣሎ...";
+                const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
                 const audioBlob = new Blob(audioChunks, { type: mimeType });
-                await transcribeTigrinyaFastSingle(audioBlob, mimeType);
+                await transcribeWithGroqWhisper(audioBlob, ext);
             };
 
             mediaRecorder.start();
@@ -262,64 +264,50 @@ async function toggleRecording() {
     }
 }
 
-async function ask(m, p) {
-    const u = ['https', '://generativelanguage.', 'googleapis.', 'com/v1beta/models/', m, ':generateContent'].join('');
-    const r = await fetch(u, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
-        body: JSON.stringify({
-            contents: [{ parts: p }],
-            generationConfig: { temperature: 0.0 }
-        })
-    });
-    return await r.json();
+async function polishWithGemini(rawText) {
+    try {
+        const u = ['https', '://generativelanguage.', 'googleapis.', 'com/v1beta/models/gemini-3.5-flash:generateContent'].join('');
+        const prompt = `Fix any minor spelling or Ge'ez character errors in this Tigrinya speech-to-text output so it reads as clean, accurate native Tigrinya without changing the speaker's words or meaning. Output ONLY the clean Tigrinya text:\n\n${rawText}`;
+        const r = await fetch(u, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GMK },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.0 } })
+        });
+        const d = await r.json();
+        return d.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || rawText;
+    } catch (e) {
+        return rawText;
+    }
 }
 
-async function transcribeTigrinyaFastSingle(audioBlob, mimeType) {
+async function transcribeWithGroqWhisper(audioBlob, ext) {
     const status = document.getElementById('status');
-    const reader = new FileReader();
-    reader.readAsDataURL(audioBlob);
-    reader.onloadend = async () => {
-        const base64Audio = reader.result.split(',')[1];
-        const cleanMime = mimeType.split(';')[0];
+    const formData = new FormData();
+    formData.append("file", audioBlob, "speech." + ext);
+    formData.append("model", "whisper-large-v3");
+    formData.append("prompt", "ሰላም ከመይ ኣለኻ፣ ጽቡቕ ኣለኹ፣ ሎሚ ስራሕ ከመይ ኣሎ፣ ህይወት፣ ገዛ፣ የቐንየለይ።");
+    formData.append("response_format", "json");
 
-        const promptText = `You are a native Eritrean/Tigrayan Tigrinya linguist. Transcribe the exact spoken Tigrinya words from this audio into 100% clean, natural, grammatically accurate Tigrinya (Ge'ez script).
-Rules:
-1. Write ONLY what the speaker actually said word-for-word. Never invent extra words.
-2. Ensure every Ge'ez character is spelled cleanly and accurately (e.g., ሰላም ከመይ ኣለኻ፣ ጽቡቕ ኣለኹ፣ ሎሚ ስራሕ ከመይ ኣሎ፣ የቐንየለይ).
-3. Add proper Tigrinya punctuation (። ፣ ?).`;
+    try {
+        const groqUrl = ['https', '://api.groq.', 'com/openai/v1/audio/transcriptions'].join('');
+        const response = await fetch(groqUrl, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + GK },
+            body: formData
+        });
 
-        const parts = [
-            { text: promptText },
-            { inline_data: { mime_type: cleanMime, data: base64Audio } }
-        ];
-
-        const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
-        let transcribedText = null;
-        let lastErr = "";
-
-        for (let m of models) {
-            try {
-                let data = await ask(m, parts);
-                if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
-                    transcribedText = data.candidates[0].content.parts[0].text.trim();
-                    break;
-                } else if (data.error) {
-                    lastErr = data.error.message;
-                }
-            } catch (e) {
-                lastErr = e.message;
-            }
-        }
-
-        if (transcribedText) {
+        const data = await response.json();
+        if (data.text) {
+            const cleanText = await polishWithGemini(data.text.trim());
             const resultBox = document.getElementById('resultText');
-            resultBox.value += (resultBox.value ? " " : "") + transcribedText;
+            resultBox.value += (resultBox.value ? " " : "") + cleanText;
             status.innerText = "✅ ብንጹር ትግርኛ ተጻሒፉ ኣሎ!";
         } else {
-            status.innerText = "❌ ጌጋ: " + (lastErr || "ደጊምካ ፈትን");
+            status.innerText = "❌ ጌጋ: " + (data.error?.message || "ደጊምካ ፈትን");
         }
-    };
+    } catch (error) {
+        status.innerText = "❌ ናይ ኢንተርነት ጸገም ኣጋጢሙ።";
+    }
 }
 
 function copyText() {
