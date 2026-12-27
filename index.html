@@ -222,7 +222,7 @@ async function toggleRecording() {
         return;
     }
 
-    // ንትግርኛ (Tigrinya) ሓደ ቅልጡፍ ዙር (Single-Pass Fast & Accurate)
+    // ንትግርኛ (Tigrinya) ቀልጣፋን ንጹርን
     if (!isRecording) {
         try {
             activeStream = await navigator.mediaDevices.getUserMedia({
@@ -269,7 +269,7 @@ async function ask(m, p) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
         body: JSON.stringify({
             contents: [{ parts: p }],
-            generationConfig: { temperature: 0.0, thinkingConfig: { thinkingBudget: 0 } }
+            generationConfig: { temperature: 0.0 }
         })
     });
     return await r.json();
@@ -294,8 +294,9 @@ Rules:
             { inline_data: { mime_type: cleanMime, data: base64Audio } }
         ];
 
-        const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+        const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
         let transcribedText = null;
+        let lastErr = "";
 
         for (let m of models) {
             try {
@@ -303,8 +304,12 @@ Rules:
                 if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
                     transcribedText = data.candidates[0].content.parts[0].text.trim();
                     break;
+                } else if (data.error) {
+                    lastErr = data.error.message;
                 }
-            } catch (e) {}
+            } catch (e) {
+                lastErr = e.message;
+            }
         }
 
         if (transcribedText) {
@@ -312,7 +317,7 @@ Rules:
             resultBox.value += (resultBox.value ? " " : "") + transcribedText;
             status.innerText = "✅ ብንጹር ትግርኛ ተጻሒፉ ኣሎ!";
         } else {
-            status.innerText = "⏳ መስመር ተጨናኒቑ ኣሎ፡ ደጊምካ ፈትን።";
+            status.innerText = "❌ ጌጋ: " + (lastErr || "ደጊምካ ፈትን");
         }
     };
 }
