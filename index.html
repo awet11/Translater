@@ -131,7 +131,7 @@
 <div class="container">
     <h2>🎙️ ድምጺ ናብ ጽሑፍ (Voice to Text)</h2>
     <div class="guide">
-        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ብህድኣትን ብንጹርን ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
+        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ብህድኣት ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
     </div>
 
     <label for="language">ቋንቋ ምረጽ (Select Language):</label>
@@ -222,7 +222,7 @@ async function toggleRecording() {
         return;
     }
 
-    // ንትግርኛ (Tigrinya) ቀልጣፋን ንጹርን
+    // ንትግርኛ (Tigrinya) ሓደ ቅልጡፍ ዙር (Single-Pass Fast & Accurate)
     if (!isRecording) {
         try {
             activeStream = await navigator.mediaDevices.getUserMedia({
@@ -230,7 +230,7 @@ async function toggleRecording() {
             });
             const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
                              (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
-            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType, audioBitsPerSecond: 32000 });
+            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType, audioBitsPerSecond: 24000 });
             audioChunks = [];
 
             mediaRecorder.ondataavailable = e => {
@@ -239,9 +239,9 @@ async function toggleRecording() {
 
             mediaRecorder.onstop = async () => {
                 if (activeStream) activeStream.getTracks().forEach(t => t.stop());
-                status.innerText = "⚡ ድምጺ ናብ ንጹር ትግርኛ ይቕየር ኣሎ...";
+                status.innerText = "⚡ ብቕልጡፍ ናብ ንጹር ትግርኛ ይቕየር ኣሎ...";
                 const audioBlob = new Blob(audioChunks, { type: mimeType });
-                await transcribeAndPolish(audioBlob, mimeType);
+                await transcribeTigrinyaFastSingle(audioBlob, mimeType);
             };
 
             mediaRecorder.start();
@@ -258,7 +258,7 @@ async function toggleRecording() {
             isRecording = false;
             btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
             btn.classList.remove("recording");
-        }, 350);
+        }, 300);
     }
 }
 
@@ -269,26 +269,13 @@ async function ask(m, p) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
         body: JSON.stringify({
             contents: [{ parts: p }],
-            generationConfig: { temperature: 0.0 }
+            generationConfig: { temperature: 0.0, thinkingConfig: { thinkingBudget: 0 } }
         })
     });
     return await r.json();
 }
 
-async function callSmartModels(parts) {
-    const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.5-flash'];
-    for (let m of models) {
-        try {
-            let data = await ask(m, parts);
-            if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
-                return data.candidates[0].content.parts[0].text.trim();
-            }
-        } catch (e) {}
-    }
-    return null;
-}
-
-async function transcribeAndPolish(audioBlob, mimeType) {
+async function transcribeTigrinyaFastSingle(audioBlob, mimeType) {
     const status = document.getElementById('status');
     const reader = new FileReader();
     reader.readAsDataURL(audioBlob);
@@ -296,27 +283,36 @@ async function transcribeAndPolish(audioBlob, mimeType) {
         const base64Audio = reader.result.split(',')[1];
         const cleanMime = mimeType.split(';')[0];
 
-        const audioPrompt = `Listen carefully to this Tigrinya speech and write down the exact spoken Tigrinya words in clean Ge'ez script (ትግርኛ).
-CRITICAL TIGRINYA DICTIONARY & PHONETIC RULES:
-- Distinguish Ge'ez vowel orders carefully: ግዕዝ (ሰ), ካዕብ (ሱ), ሣልስ (ሲ), ራብዕ (ሳ), ኃምስ (ሴ), ሳድስ (ስ), ሳብዕ (ሶ).
-- Common daily Tigrinya words: ሰላም፣ ከመይ ኣለኻ፣ ከመይ ኣለኺ፣ ጽቡቕ ኣለኹ፣ የቐንየለይ፣ ሎሚ፣ ጽባሕ፣ ስራሕ፣ ገዛ፣ ህይወት፣ ሓው፣ ሓብቲ፣ ኣደ፣ ኣቦ፣ እንታይ፣ ስለምንታይ፣ ብኸመይ።
-- Write ONLY what the speaker actually said word-for-word. Never invent extra sentences.`;
+        const promptText = `You are a native Eritrean/Tigrayan Tigrinya linguist. Transcribe the exact spoken Tigrinya words from this audio into 100% clean, natural, grammatically accurate Tigrinya (Ge'ez script).
+Rules:
+1. Write ONLY what the speaker actually said word-for-word. Never invent extra words.
+2. Ensure every Ge'ez character is spelled cleanly and accurately (e.g., ሰላም ከመይ ኣለኻ፣ ጽቡቕ ኣለኹ፣ ሎሚ ስራሕ ከመይ ኣሎ፣ የቐንየለይ).
+3. Add proper Tigrinya punctuation (። ፣ ?).`;
 
-        const rawText = await callSmartModels([
-            { text: audioPrompt },
+        const parts = [
+            { text: promptText },
             { inline_data: { mime_type: cleanMime, data: base64Audio } }
-        ]);
+        ];
 
-        if (rawText) {
-            status.innerText = "✨ ፊደላት ትግርኛ ብንጹር ይጸሪ ኣሎ...";
-            const cleanPrompt = `You are a native Tigrinya editor. Fix any distorted Ge'ez characters or phonetic spelling mistakes in this Tigrinya speech-to-text output so every word is spelled cleanly as a native Eritrean/Tigrayan writes it, while keeping the exact original spoken words and meaning. Output ONLY the clean Tigrinya text:\n\n${rawText}`;
-            const finalClean = await callSmartModels([{ text: cleanPrompt }]) || rawText;
+        const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+        let transcribedText = null;
 
+        for (let m of models) {
+            try {
+                let data = await ask(m, parts);
+                if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
+                    transcribedText = data.candidates[0].content.parts[0].text.trim();
+                    break;
+                }
+            } catch (e) {}
+        }
+
+        if (transcribedText) {
             const resultBox = document.getElementById('resultText');
-            resultBox.value += (resultBox.value ? " " : "") + finalClean;
+            resultBox.value += (resultBox.value ? " " : "") + transcribedText;
             status.innerText = "✅ ብንጹር ትግርኛ ተጻሒፉ ኣሎ!";
         } else {
-            status.innerText = "⏳ መስመር ተጨናኒቑ ኣሎ፡ በጃኹም ደጊምኩም ፈትኑ።";
+            status.innerText = "⏳ መስመር ተጨናኒቑ ኣሎ፡ ደጊምካ ፈትን።";
         }
     };
 }
