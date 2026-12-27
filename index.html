@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tigrinya & European Voice to Text</title>
+    <title>Voice & Text to Tigrinya Translator</title>
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="VoiceText">
-    <link rel="manifest" href='data:application/manifest+json,{"name":"Voice to Text","short_name":"VoiceText","start_url":"./","display":"standalone","background_color":"#0f172a","theme_color":"#0f172a"}'>
+    <meta name="apple-mobile-web-app-title" content="TigrinyaApp">
+    <link rel="manifest" href='data:application/manifest+json,{"name":"Voice & Text to Tigrinya","short_name":"TigrinyaApp","start_url":"./","display":"standalone","background_color":"#0f172a","theme_color":"#0f172a"}'>
 
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -30,7 +30,7 @@
             border-radius: 16px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.4);
         }
-        h2 { text-align: center; margin-top: 0; margin-bottom: 8px; color: #38bdf8; font-size: 1.4rem; }
+        h2 { text-align: center; margin-top: 0; margin-bottom: 8px; color: #38bdf8; font-size: 1.35rem; }
         .guide {
             background: rgba(56, 189, 248, 0.12);
             border-left: 3px solid #38bdf8;
@@ -38,14 +38,14 @@
             border-radius: 6px;
             font-size: 0.85rem;
             color: #e2e8f0;
-            margin-bottom: 15px;
+            margin-bottom: 14px;
             line-height: 1.4;
         }
-        label { display: block; margin-bottom: 5px; font-size: 0.9rem; color: #cbd5e1; }
+        label { display: block; margin-bottom: 5px; font-size: 0.88rem; color: #cbd5e1; font-weight: bold; }
         select {
             width: 100%;
-            padding: 12px;
-            margin-bottom: 15px;
+            padding: 11px;
+            margin-bottom: 12px;
             border-radius: 8px;
             border: 1px solid #334155;
             background: #0f172a;
@@ -54,8 +54,8 @@
         }
         .record-btn {
             width: 100%;
-            padding: 16px;
-            font-size: 1.1rem;
+            padding: 15px;
+            font-size: 1.05rem;
             font-weight: bold;
             border: none;
             border-radius: 50px;
@@ -76,22 +76,39 @@
         }
         textarea {
             width: 100%;
-            height: 200px;
+            height: 115px;
             padding: 12px;
             border-radius: 10px;
             border: 1px solid #334155;
             background: #0f172a;
             color: #f8fafc;
-            font-size: 1.15rem;
-            line-height: 1.65;
+            font-size: 1.05rem;
+            line-height: 1.55;
             resize: none;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
+        }
+        .tigrinya-box {
+            height: 145px;
+            border: 1.5px solid #38bdf8;
+            font-size: 1.15rem;
+        }
+        .btn-translate {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #10b981;
+            color: white;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 14px;
         }
         .action-buttons {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
-            margin-bottom: 15px;
+            margin-bottom: 12px;
         }
         .btn {
             padding: 12px;
@@ -99,19 +116,19 @@
             border-radius: 8px;
             font-weight: bold;
             cursor: pointer;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             color: white;
         }
         .btn-copy { background: #3b82f6; }
         .btn-share { background: #8b5cf6; }
         .btn-clear { background: #64748b; grid-column: span 2; }
-        .status { text-align: center; font-size: 0.95rem; font-weight: bold; color: #fbbf24; margin-bottom: 10px; min-height: 22px; }
+        .status { text-align: center; font-size: 0.9rem; font-weight: bold; color: #fbbf24; margin-bottom: 8px; min-height: 20px; }
         .footer {
-            margin-top: 20px;
+            margin-top: 18px;
             text-align: center;
-            padding-top: 15px;
+            padding-top: 14px;
             border-top: 1px solid #334155;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             color: #94a3b8;
         }
         .whatsapp-btn {
@@ -129,14 +146,13 @@
 <body>
 
 <div class="container">
-    <h2>🎙️ ድምጺ ናብ ጽሑፍ (Voice to Text)</h2>
+    <h2>🎙️ ድምጺ ናብ ትግርኛ (Voice to Tigrinya)</h2>
     <div class="guide">
-        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ብህድኣት ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
+        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ተዛራባይ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ተዛረብ (ወይ ጽሑፍ ኣእቱ) ➔ ብቕጽበት ናብ ንጹር ትግርኛ ይቕየር።
     </div>
 
-    <label for="language">ቋንቋ ምረጽ (Select Language):</label>
+    <label for="language">ቋንቋ ተዛራባይ / ጽሑፍ (Spoken Language):</label>
     <select id="language">
-        <option value="ti">ትግርኛ (Tigrinya)</option>
         <option value="en-US">English (እንግሊዝኛ)</option>
         <option value="de-DE">Deutsch (ጀርመንኛ)</option>
         <option value="fr-FR">Français (ፈረንሳይኛ)</option>
@@ -144,17 +160,24 @@
         <option value="nl-NL">Nederlands (ሆላንድኛ)</option>
         <option value="sv-SE">Svenska (ሽወደንኛ)</option>
         <option value="es-ES">Español (ስጳንኛ)</option>
+        <option value="ar-SA">العربية (ዓረብኛ)</option>
     </select>
 
-    <button id="recordBtn" class="record-btn" onclick="toggleRecording()">🎤 ምቕራጽ ጀምር (Start Recording)</button>
+    <button id="recordBtn" class="record-btn" onclick="toggleRecording()">🎤 ምቕራጽ ጀምር (Start Speaking)</button>
     <div id="status" class="status"></div>
 
-    <textarea id="resultText" placeholder="ዝተዛረብካዮ ጽሑፍ ኣብዚ ብንጹር ክወጽእ እዩ..."></textarea>
+    <label for="sourceText">1. ዝተዛረብካዮ ወይ ዝጸሓፍካዮ (Original Text):</label>
+    <textarea id="sourceText" placeholder="ኣብዚ ተዛረብ ወይ ዝኾነ ጽሑፍ ጸሓፍ..."></textarea>
+
+    <button class="btn-translate" onclick="translateToTigrinya()">🔄 ናብ ንጹር ትግርኛ ቀይሮ (Translate to Tigrinya)</button>
+
+    <label for="resultText">2. ንጹር ትግርኛ ትርጉም (Tigrinya Output):</label>
+    <textarea id="resultText" class="tigrinya-box" placeholder="ንጹር ትግርኛ ትርጉም ኣብዚ ክወጽእ እዩ..."></textarea>
 
     <div class="action-buttons">
-        <button class="btn btn-copy" onclick="copyText()">📋 ጽሑፍ ቅዳሕ (Copy)</button>
+        <button class="btn btn-copy" onclick="copyText()">📋 ትግርኛ ቅዳሕ (Copy)</button>
         <button class="btn btn-share" onclick="shareText()">📲 ናብ TikTok / ሜድያ ስደድ</button>
-        <button class="btn btn-clear" onclick="clearText()">🗑️ ኣጽሪ (Clear)</button>
+        <button class="btn btn-clear" onclick="clearAll()">🗑️ ኩሉ ኣጽሪ (Clear All)</button>
     </div>
 
     <div class="footer">
@@ -166,147 +189,115 @@
     </div>
 </div>
 <script>
-const GK = ["gsk_nfhw1eQCbxAbycyYutwdWG", "dyb3FY5ZaE5bvCaoJzgNCVMigUuus8"].join("");
-const GMK = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
-
+const K = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
 let isRecording = false;
 let recognition = null;
-let mediaRecorder = null;
-let audioChunks = [];
-let activeStream = null;
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-async function toggleRecording() {
+function toggleRecording() {
     const btn = document.getElementById('recordBtn');
     const status = document.getElementById('status');
     const lang = document.getElementById('language').value;
 
-    // ንቋንቋታት ኤውሮጳ ብቐጥታ ብነጻ ብዘይ ምጽባይ (Instant Live Speech)
-    if (lang !== "ti" && SpeechRecognition) {
-        if (!isRecording) {
-            recognition = new SpeechRecognition();
-            recognition.lang = lang;
-            recognition.continuous = true;
-            recognition.interimResults = false;
-
-            recognition.onstart = () => {
-                isRecording = true;
-                btn.innerText = "⏹️ ደው ኣብል (Stop)";
-                btn.classList.add("recording");
-                status.innerText = "🟢 ብቐጥታ ይጽሕፍ ኣሎ... ተዛረብ";
-            };
-
-            recognition.onresult = (event) => {
-                const resultBox = document.getElementById('resultText');
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
-                    if (event.results[i].isFinal) {
-                        resultBox.value += (resultBox.value ? " " : "") + event.results[i][0].transcript.trim();
-                    }
-                }
-            };
-
-            recognition.onerror = (e) => {
-                status.innerText = "❌ ጌጋ: " + e.error;
-            };
-
-            recognition.onend = () => {
-                isRecording = false;
-                btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
-                btn.classList.remove("recording");
-                status.innerText = "✅ ተወዲኡ ኣሎ!";
-            };
-
-            recognition.start();
-        } else {
-            recognition.stop();
-        }
+    if (!SpeechRecognition) {
+        alert("እዚ ብራውዘር ቀጥታዊ ድምጺ ኣይድግፍን እዩ፤ ኣብቲ ሳጹን ጽሑፍ ኣእቲኻ ተርጉም።");
         return;
     }
 
-    // ንትግርኛ (Tigrinya) ብ Groq Whisper Large V3
     if (!isRecording) {
-        try {
-            activeStream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-            });
-            const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
-            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType });
-            audioChunks = [];
+        recognition = new SpeechRecognition();
+        recognition.lang = lang;
+        recognition.continuous = true;
+        recognition.interimResults = false;
 
-            mediaRecorder.ondataavailable = e => {
-                if (e.data && e.data.size > 0) audioChunks.push(e.data);
-            };
-
-            mediaRecorder.onstop = async () => {
-                if (activeStream) activeStream.getTracks().forEach(t => t.stop());
-                status.innerText = "⚡ ብቕልጡፍ ናብ ንጹር ትግርኛ ይቕየር ኣሎ...";
-                const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-                const audioBlob = new Blob(audioChunks, { type: mimeType });
-                await transcribeWithGroqWhisper(audioBlob, ext);
-            };
-
-            mediaRecorder.start();
+        recognition.onstart = () => {
             isRecording = true;
-            btn.innerText = "⏹️ ደው ኣብል (Stop & Transcribe)";
+            btn.innerText = "⏹️ ደው ኣብል እሞ ተርጉም (Stop & Translate)";
             btn.classList.add("recording");
-            status.innerText = "🟢 ሕጂ ብትግርኛ ብንጹር ተዛረብ...";
-        } catch (err) {
-            alert("ናይ ማይክሮፎን ፍቓድ ኣይተዋህበን: " + err.message);
-        }
-    } else {
-        setTimeout(() => {
-            if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+            status.innerText = "🟢 ብቐጥታ ይሰምዕ ኣሎ... ተዛረብ";
+        };
+
+        recognition.onresult = (event) => {
+            const sourceBox = document.getElementById('sourceText');
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) {
+                    sourceBox.value += (sourceBox.value ? " " : "") + event.results[i][0].transcript.trim();
+                }
+            }
+        };
+
+        recognition.onerror = (e) => {
+            status.innerText = "❌ ጌጋ: " + e.error;
+        };
+
+        recognition.onend = () => {
             isRecording = false;
-            btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
+            btn.innerText = "🎤 ምቕራጽ ጀምር (Start Speaking)";
             btn.classList.remove("recording");
-        }, 300);
+            if (document.getElementById('sourceText').value.trim()) {
+                translateToTigrinya();
+            }
+        };
+
+        recognition.start();
+    } else {
+        recognition.stop();
     }
 }
 
-async function polishWithGemini(rawText) {
-    try {
-        const u = ['https', '://generativelanguage.', 'googleapis.', 'com/v1beta/models/gemini-3.5-flash:generateContent'].join('');
-        const prompt = `Fix any minor spelling or Ge'ez character errors in this Tigrinya speech-to-text output so it reads as clean, accurate native Tigrinya without changing the speaker's words or meaning. Output ONLY the clean Tigrinya text:\n\n${rawText}`;
-        const r = await fetch(u, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GMK },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.0 } })
-        });
-        const d = await r.json();
-        return d.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || rawText;
-    } catch (e) {
-        return rawText;
-    }
+async function ask(m, p) {
+    const u = ['https', '://generativelanguage.', 'googleapis.', 'com/v1beta/models/', m, ':generateContent'].join('');
+    const r = await fetch(u, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
+        body: JSON.stringify({
+            contents: [{ parts: p }],
+            generationConfig: { temperature: 0.1 }
+        })
+    });
+    return await r.json();
 }
 
-async function transcribeWithGroqWhisper(audioBlob, ext) {
+async function translateToTigrinya() {
+    const sourceText = document.getElementById('sourceText').value.trim();
+    const resultBox = document.getElementById('resultText');
     const status = document.getElementById('status');
-    const formData = new FormData();
-    formData.append("file", audioBlob, "speech." + ext);
-    formData.append("model", "whisper-large-v3");
-    formData.append("prompt", "ሰላም ከመይ ኣለኻ፣ ጽቡቕ ኣለኹ፣ ሎሚ ስራሕ ከመይ ኣሎ፣ ህይወት፣ ገዛ፣ የቐንየለይ።");
-    formData.append("response_format", "json");
 
-    try {
-        const groqUrl = ['https', '://api.groq.', 'com/openai/v1/audio/transcriptions'].join('');
-        const response = await fetch(groqUrl, {
-            method: "POST",
-            headers: { "Authorization": "Bearer " + GK },
-            body: formData
-        });
+    if (!sourceText) {
+        alert("መጀመርታ ብድምጺ ተዛረብ ወይ ኣብቲ ላዕለዋይ ሳጹን ጽሑፍ ኣእቱ!");
+        return;
+    }
 
-        const data = await response.json();
-        if (data.text) {
-            const cleanText = await polishWithGemini(data.text.trim());
-            const resultBox = document.getElementById('resultText');
-            resultBox.value += (resultBox.value ? " " : "") + cleanText;
-            status.innerText = "✅ ብንጹር ትግርኛ ተጻሒፉ ኣሎ!";
-        } else {
-            status.innerText = "❌ ጌጋ: " + (data.error?.message || "ደጊምካ ፈትን");
-        }
-    } catch (error) {
-        status.innerText = "❌ ናይ ኢንተርነት ጸገም ኣጋጢሙ።";
+    status.innerText = "⚡ ናብ ንጹር ትግርኛ ይትርጎም ኣሎ...";
+
+    const prompt = `You are a professional native Eritrean/Tigrayan Tigrinya translator.
+Translate the following text accurately into natural, fluent, everyday Tigrinya (Ge'ez script).
+Rules:
+1. Ensure 100% accurate Ge'ez spelling and natural Tigrinya grammar so native speakers understand it effortlessly.
+2. Output ONLY the Tigrinya translation, nothing else.
+
+Text to translate:
+${sourceText}`;
+
+    const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+    let translated = null;
+
+    for (let m of models) {
+        try {
+            let data = await ask(m, [{ text: prompt }]);
+            if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
+                translated = data.candidates[0].content.parts[0].text.trim();
+                break;
+            }
+        } catch (e) {}
+    }
+
+    if (translated) {
+        resultBox.value = translated;
+        status.innerText = "✅ ብንጹር ትግርኛ ተተርጒሙ ኣሎ!";
+    } else {
+        status.innerText = "⏳ መስመር ተጨናኒቑ ኣሎ፡ ደጊምካ ፈትን።";
     }
 }
 
@@ -314,25 +305,26 @@ function copyText() {
     const text = document.getElementById('resultText').value;
     if (!text) return;
     navigator.clipboard.writeText(text);
-    alert("ጽሑፍ ተቐዲሑ (Copied) ኣሎ!");
+    alert("ትግርኛ ጽሑፍ ተቐዲሑ (Copied) ኣሎ!");
 }
 
 async function shareText() {
     const text = document.getElementById('resultText').value;
     if (!text) {
-        alert("መጀመርታ ድምጺ ቅረጽ!");
+        alert("መጀመርታ ዝተተርጎመ ትግርኛ የለን!");
         return;
     }
     if (navigator.share) {
         try {
-            await navigator.share({ title: 'Voice to Text', text: text });
+            await navigator.share({ title: 'Tigrinya Translation', text: text });
         } catch (err) {}
     } else {
         copyText();
     }
 }
 
-function clearText() {
+function clearAll() {
+    document.getElementById('sourceText').value = "";
     document.getElementById('resultText').value = "";
     document.getElementById('status').innerText = "";
 }
@@ -343,11 +335,11 @@ function clearText() {
     var ctx = c.getContext('2d');
     ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 512, 512);
     ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(256, 256, 190, 0, 7); ctx.fill();
-    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 95px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Voice', 256, 285);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 90px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ትግርኛ', 256, 285);
     var png = c.toDataURL('image/png');
     var m = {
-        name: "Voice to Text - Awet Tsegay",
-        short_name: "VoiceText",
+        name: "Voice & Text to Tigrinya",
+        short_name: "TigrinyaApp",
         start_url: location.href,
         display: "standalone",
         background_color: "#0f172a",
