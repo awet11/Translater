@@ -63,7 +63,7 @@
             color: white;
             cursor: pointer;
             transition: 0.3s;
-            margin-bottom: 15px;
+            margin-bottom: 12px;
         }
         .record-btn.recording {
             background: #22c55e;
@@ -73,6 +73,12 @@
             0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
             70% { box-shadow: 0 0 0 15px rgba(34, 197, 94, 0); }
             100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        audio {
+            width: 100%;
+            height: 36px;
+            margin-bottom: 12px;
+            display: none;
         }
         textarea {
             width: 100%;
@@ -131,7 +137,7 @@
 <div class="container">
     <h2>🎙️ ድምጺ ናብ ጽሑፍ (Voice to Text)</h2>
     <div class="guide">
-        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
+        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ብንጹር ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
     </div>
 
     <label for="language">ቋንቋ ምረጽ (Select Language):</label>
@@ -148,6 +154,7 @@
 
     <button id="recordBtn" class="record-btn" onclick="toggleRecording()">🎤 ምቕራጽ ጀምር (Start Recording)</button>
     <div id="status" class="status"></div>
+    <audio id="audioPlayback" controls></audio>
 
     <textarea id="resultText" placeholder="ዝተዛረብካዮ ጽሑፍ ኣብዚ ብንጹር ክወጽእ እዩ..."></textarea>
 
@@ -180,9 +187,9 @@ async function toggleRecording() {
     if (!isRecording) {
         try {
             mediaStream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
             });
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const source = audioCtx.createMediaStreamSource(mediaStream);
             processor = audioCtx.createScriptProcessor(4096, 1, 1);
             audioData = [];
@@ -209,13 +216,19 @@ async function toggleRecording() {
             btn.classList.remove("recording");
             status.innerText = "⏳ ድምጺ ናብ ንጹር ጽሑፍ ይቕየር ኣሎ...";
 
+            const actualRate = audioCtx ? audioCtx.sampleRate : 44100;
             if (processor) processor.disconnect();
             if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
 
-            const wavBlob = encodeWAV(audioData, audioCtx ? audioCtx.sampleRate : 16000);
+            const wavBlob = encodeWAV(audioData, actualRate);
             if (audioCtx) audioCtx.close();
+
+            const player = document.getElementById('audioPlayback');
+            player.src = URL.createObjectURL(wavBlob);
+            player.style.display = "block";
+
             await transcribeWithGemini(wavBlob);
-        }, 350);
+        }, 400);
     }
 }
 
@@ -272,8 +285,11 @@ async function transcribeWithGemini(wavBlob) {
     reader.readAsDataURL(wavBlob);
     reader.onloadend = async () => {
         const base64Audio = reader.result.split(',')[1];
-        const promptText = `Transcribe this WAV audio accurately into ${lang} (using clean Ge'ez script for Tigrinya).
-Write ONLY the exact words spoken by the person in the recording. Never invent or guess anything not spoken. Use proper native ${lang} spelling and punctuation.`;
+        const promptText = `You are a native ${lang} speech-to-text engine. Transcribe the exact spoken words in this audio recording into clean, accurate ${lang} (using Ge'ez script for Tigrinya).
+Rules:
+- Output ONLY the exact words spoken in the audio.
+- Do NOT translate, summarize, or invent words not present in the audio.
+- Fix minor phonetic slips into natural, grammatically correct ${lang} words.`;
 
         const parts = [
             { text: promptText },
@@ -325,6 +341,9 @@ async function shareText() {
 function clearText() {
     document.getElementById('resultText').value = "";
     document.getElementById('status').innerText = "";
+    const player = document.getElementById('audioPlayback');
+    player.style.display = "none";
+    player.src = "";
 }
 
 (function() {
