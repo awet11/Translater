@@ -131,7 +131,7 @@
 <div class="container">
     <h2>🎙️ ድምጺ ናብ ጽሑፍ (Voice to Text)</h2>
     <div class="guide">
-        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
+        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ብህድኣትን ብንጹርን ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
     </div>
 
     <label for="language">ቋንቋ ምረጽ (Select Language):</label>
@@ -165,7 +165,6 @@
         </a>
     </div>
 </div>
-
 <script>
 const K = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
 let isRecording = false;
@@ -223,12 +222,15 @@ async function toggleRecording() {
         return;
     }
 
-    // ንትግርኛ (Tigrinya) ብነጻ Google AI Key
+    // ንትግርኛ (Tigrinya) ቀልጣፋን ንጹርን
     if (!isRecording) {
         try {
-            activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
-            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType });
+            activeStream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            });
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
+                             (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
+            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType, audioBitsPerSecond: 32000 });
             audioChunks = [];
 
             mediaRecorder.ondataavailable = e => {
@@ -237,16 +239,16 @@ async function toggleRecording() {
 
             mediaRecorder.onstop = async () => {
                 if (activeStream) activeStream.getTracks().forEach(t => t.stop());
-                status.innerText = "⏳ ብነጻ ናብ ትግርኛ ይቕየር ኣሎ...";
+                status.innerText = "⚡ ብቕልጡፍ ናብ ንጹር ትግርኛ ይቕየር ኣሎ...";
                 const audioBlob = new Blob(audioChunks, { type: mimeType });
-                await transcribeTigrinyaFree(audioBlob, mimeType);
+                await transcribeTigrinyaFast(audioBlob, mimeType);
             };
 
             mediaRecorder.start();
             isRecording = true;
             btn.innerText = "⏹️ ደው ኣብል (Stop & Transcribe)";
             btn.classList.add("recording");
-            status.innerText = "🟢 ሕጂ ብትግርኛ ተዛረብ...";
+            status.innerText = "🟢 ሕጂ ብትግርኛ ብንጹር ተዛረብ...";
         } catch (err) {
             alert("ናይ ማይክሮፎን ፍቓድ ኣይተዋህበን: " + err.message);
         }
@@ -256,7 +258,7 @@ async function toggleRecording() {
             isRecording = false;
             btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
             btn.classList.remove("recording");
-        }, 300);
+        }, 350);
     }
 }
 
@@ -267,41 +269,51 @@ async function ask(m, p) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
         body: JSON.stringify({
             contents: [{ parts: p }],
-            generationConfig: { temperature: 0.0 }
+            generationConfig: { temperature: 0.0, maxOutputTokens: 400 }
         })
     });
     return await r.json();
 }
 
-async function transcribeTigrinyaFree(audioBlob, mimeType) {
+async function transcribeTigrinyaFast(audioBlob, mimeType) {
     const status = document.getElementById('status');
     const reader = new FileReader();
     reader.readAsDataURL(audioBlob);
     reader.onloadend = async () => {
         const base64Audio = reader.result.split(',')[1];
-        const promptText = `Listen to the Tigrinya audio and write down ONLY the exact spoken Tigrinya words in clean Ge'ez script. Do not guess or add words that were not spoken.`;
+        const cleanMime = mimeType.split(';')[0];
+        const promptText = `Transcribe this Tigrinya audio accurately into clean native Tigrinya (Ge'ez script).
+Examples of natural Tigrinya phrases:
+- ሰላም ከመይ ኣለኻ
+- ጽቡቕ ኣለኹ እግዚኣብሄር ይመስገን
+- ሎሚ ስራሕ ከመይ ኣሎ ህይወት
+- ናብ ገዛ ይኸይድ ኣለኹ
+Write ONLY the exact spoken words in clean Tigrinya spelling. Do not invent anything.`;
 
         const parts = [
             { text: promptText },
-            { inline_data: { mime_type: mimeType, data: base64Audio } }
+            { inline_data: { mime_type: cleanMime, data: base64Audio } }
         ];
 
-        try {
-            let data = await ask('gemini-2.5-flash', parts);
-            if (!data.candidates || !data.candidates[0]?.content) {
-                data = await ask('gemini-3.5-flash', parts);
-            }
-            const transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.5-flash'];
+        let transcribedText = null;
 
-            if (transcribedText) {
-                const resultBox = document.getElementById('resultText');
-                resultBox.value += (resultBox.value ? " " : "") + transcribedText.trim();
-                status.innerText = "✅ ብትኽክል ተጻሒፉ ኣሎ!";
-            } else {
-                status.innerText = "❌ ጌጋ: " + (data.error?.message || "ደጊምካ ፈትን");
-            }
-        } catch (error) {
-            status.innerText = "❌ ናይ ኢንተርነት ጸገም ኣጋጢሙ።";
+        for (let m of models) {
+            try {
+                let data = await ask(m, parts);
+                if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
+                    transcribedText = data.candidates[0].content.parts[0].text;
+                    break;
+                }
+            } catch (e) {}
+        }
+
+        if (transcribedText) {
+            const resultBox = document.getElementById('resultText');
+            resultBox.value += (resultBox.value ? " " : "") + transcribedText.trim();
+            status.innerText = "✅ ብትኽክል ተጻሒፉ ኣሎ!";
+        } else {
+            status.innerText = "⏳ መስመር ተጨናኒቑ ኣሎ፡ በጃኹም ደጊምኩም ፈትኑ።";
         }
     };
 }
@@ -361,4 +373,3 @@ function clearText() {
 
 </body>
 </html>
-
