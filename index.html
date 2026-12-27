@@ -131,19 +131,19 @@
 <div class="container">
     <h2>🎙️ ድምጺ ናብ ጽሑፍ (Voice to Text)</h2>
     <div class="guide">
-        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ብንጹር ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
+        💡 <strong>ኣጠቓቕማ፦</strong> ቋንቋ ምረጽ ➔ ቀይሕ መጠወቒ ጠዊቕካ ተዛረብ ➔ ምስ ወዳእካ ደው ኣብል ጠውቕ።
     </div>
 
     <label for="language">ቋንቋ ምረጽ (Select Language):</label>
     <select id="language">
-        <option value="Tigrinya">ትግርኛ (Tigrinya)</option>
-        <option value="English">English (እንግሊዝኛ)</option>
-        <option value="German">Deutsch (ጀርመንኛ)</option>
-        <option value="French">Français (ፈረንሳይኛ)</option>
-        <option value="Italian">Italiano (ጥልያንኛ)</option>
-        <option value="Dutch">Nederlands (ሆላንድኛ)</option>
-        <option value="Swedish">Svenska (ሽወደንኛ)</option>
-        <option value="Spanish">Español (ስጳንኛ)</option>
+        <option value="ti-ER">ትግርኛ (Tigrinya)</option>
+        <option value="en-US">English (እንግሊዝኛ)</option>
+        <option value="de-DE">Deutsch (ጀርመንኛ)</option>
+        <option value="fr-FR">Français (ፈረንሳይኛ)</option>
+        <option value="it-IT">Italiano (ጥልያንኛ)</option>
+        <option value="nl-NL">Nederlands (ሆላንድኛ)</option>
+        <option value="sv-SE">Svenska (ሽወደንኛ)</option>
+        <option value="es-ES">Español (ስጳንኛ)</option>
     </select>
 
     <button id="recordBtn" class="record-btn" onclick="toggleRecording()">🎤 ምቕራጽ ጀምር (Start Recording)</button>
@@ -165,31 +165,70 @@
         </a>
     </div>
 </div>
+
 <script>
 const K = ["AQ.Ab8RN6IOzgHrTfLbr9zSpsG67", "jRDw8bgmTmvnWcpKMasPimmIQ"].join("");
+let isRecording = false;
+let recognition = null;
 let mediaRecorder = null;
 let audioChunks = [];
-let isRecording = false;
 let activeStream = null;
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 async function toggleRecording() {
     const btn = document.getElementById('recordBtn');
     const status = document.getElementById('status');
+    const lang = document.getElementById('language').value;
 
+    // ንቋንቋታት ኤውሮጳ ብቐጥታ ብነጻ ብዘይ ምጽባይ (Instant Live Speech)
+    if (lang !== "ti-ER" && SpeechRecognition) {
+        if (!isRecording) {
+            recognition = new SpeechRecognition();
+            recognition.lang = lang;
+            recognition.continuous = true;
+            recognition.interimResults = false;
+
+            recognition.onstart = () => {
+                isRecording = true;
+                btn.innerText = "⏹️ ደው ኣብል (Stop)";
+                btn.classList.add("recording");
+                status.innerText = "🟢 ብቐጥታ ይጽሕፍ ኣሎ... ተዛረብ";
+            };
+
+            recognition.onresult = (event) => {
+                const resultBox = document.getElementById('resultText');
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        resultBox.value += (resultBox.value ? " " : "") + event.results[i][0].transcript.trim();
+                    }
+                }
+            };
+
+            recognition.onerror = (e) => {
+                status.innerText = "❌ ጌጋ: " + e.error;
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
+                btn.classList.remove("recording");
+                status.innerText = "✅ ተወዲኡ ኣሎ!";
+            };
+
+            recognition.start();
+        } else {
+            recognition.stop();
+        }
+        return;
+    }
+
+    // ንትግርኛ (Tigrinya) ብነጻ Google AI Key
     if (!isRecording) {
         try {
-            activeStream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-            });
-            
-            let mimeType = 'audio/webm';
-            if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-                mimeType = 'audio/webm;codecs=opus';
-            } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-                mimeType = 'audio/mp4';
-            }
-
-            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType, audioBitsPerSecond: 32000 });
+            activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+            mediaRecorder = new MediaRecorder(activeStream, { mimeType: mimeType });
             audioChunks = [];
 
             mediaRecorder.ondataavailable = e => {
@@ -198,16 +237,16 @@ async function toggleRecording() {
 
             mediaRecorder.onstop = async () => {
                 if (activeStream) activeStream.getTracks().forEach(t => t.stop());
-                status.innerText = "⚡ ብቕልጡፍ ይትርጉም ኣሎ...";
+                status.innerText = "⏳ ብነጻ ናብ ትግርኛ ይቕየር ኣሎ...";
                 const audioBlob = new Blob(audioChunks, { type: mimeType });
-                await transcribeFast(audioBlob, mimeType);
+                await transcribeTigrinyaFree(audioBlob, mimeType);
             };
 
             mediaRecorder.start();
             isRecording = true;
             btn.innerText = "⏹️ ደው ኣብል (Stop & Transcribe)";
             btn.classList.add("recording");
-            status.innerText = "🟢 ሕጂ ተዛረብ... ይቕረጽ ኣሎ";
+            status.innerText = "🟢 ሕጂ ብትግርኛ ተዛረብ...";
         } catch (err) {
             alert("ናይ ማይክሮፎን ፍቓድ ኣይተዋህበን: " + err.message);
         }
@@ -217,7 +256,7 @@ async function toggleRecording() {
             isRecording = false;
             btn.innerText = "🎤 ምቕራጽ ጀምር (Start Recording)";
             btn.classList.remove("recording");
-        }, 250);
+        }, 300);
     }
 }
 
@@ -228,39 +267,36 @@ async function ask(m, p) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K },
         body: JSON.stringify({
             contents: [{ parts: p }],
-            generationConfig: { temperature: 0.0, maxOutputTokens: 500 }
+            generationConfig: { temperature: 0.0 }
         })
     });
     return await r.json();
 }
 
-async function transcribeFast(audioBlob, mimeType) {
+async function transcribeTigrinyaFree(audioBlob, mimeType) {
     const status = document.getElementById('status');
-    const lang = document.getElementById('language').value;
-
     const reader = new FileReader();
     reader.readAsDataURL(audioBlob);
     reader.onloadend = async () => {
         const base64Audio = reader.result.split(',')[1];
-        const cleanMime = mimeType.split(';')[0];
-        const promptText = `Transcribe the exact spoken words in this audio into ${lang} (Ge'ez script for Tigrinya). Output ONLY what was spoken, with clean native spelling. Do not add extra words.`;
+        const promptText = `Listen to the Tigrinya audio and write down ONLY the exact spoken Tigrinya words in clean Ge'ez script. Do not guess or add words that were not spoken.`;
 
         const parts = [
             { text: promptText },
-            { inline_data: { mime_type: cleanMime, data: base64Audio } }
+            { inline_data: { mime_type: mimeType, data: base64Audio } }
         ];
 
         try {
-            let data = await ask('gemini-3.5-flash-lite', parts);
+            let data = await ask('gemini-2.5-flash', parts);
             if (!data.candidates || !data.candidates[0]?.content) {
-                data = await ask('gemini-2.5-flash', parts);
+                data = await ask('gemini-3.5-flash', parts);
             }
             const transcribedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
             if (transcribedText) {
                 const resultBox = document.getElementById('resultText');
                 resultBox.value += (resultBox.value ? " " : "") + transcribedText.trim();
-                status.innerText = "✅ ብቕልጡፍ ተጻሒፉ ኣሎ!";
+                status.innerText = "✅ ብትኽክል ተጻሒፉ ኣሎ!";
             } else {
                 status.innerText = "❌ ጌጋ: " + (data.error?.message || "ደጊምካ ፈትን");
             }
@@ -325,3 +361,4 @@ function clearText() {
 
 </body>
 </html>
+
